@@ -573,31 +573,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let headless = args.iter().any(|a| a == "--headless" || a == "--autostart");
 
-    #[cfg(windows)]
-    if headless {
-        let config = load_config();
-        return run_headless(config);
-    }
-
-    let native_options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([500.0, 310.0])
-            .with_min_inner_size([420.0, 260.0]),
-        ..Default::default()
-    };
-
-    eframe::run_native(
-        "VidWall",
-        native_options,
-        Box::new(|_cc| {
-            let app = VidWallApp::new();
-            Ok(Box::new(app))
-        }),
-    )
-    .map_err(|e| anyhow::anyhow!("UI-Fehler: {e}"))?;
-
-    Ok(())
-}
+    #
 
 
     Ok(())
