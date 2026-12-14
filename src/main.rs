@@ -381,7 +381,7 @@ impl VidWallApp {
             config,
             monitors,
             selected_monitor,
-            status_msg: "Ziehe dein Video (z. B. 11s Loop) hier rein.".to_string(),
+            status_msg: "Bereit – ziehe dein Video hier rein.".to_string(),
             #[cfg(windows)]
             worker_w,
             #[cfg(windows)]
