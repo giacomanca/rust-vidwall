@@ -1,0 +1,9 @@
+check_interval_ms = 300
+
+[[monitors]]
+index = 0
+video = "C:\\Wallpapers\\monitor0.mp4"
+
+[[monitors]]
+index = 1
+video = "C:\\Wallpapers\\monitor1.mp4"
