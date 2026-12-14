@@ -538,7 +538,6 @@ impl eframe::App for VidWallApp {
                 drop_rect,
                 12.0,
                 egui::Stroke::new(1.5, border_color),
-                egui::StrokeKind::Inside,
             );
             ui.painter().text(
                 drop_rect.center(),
@@ -596,6 +595,10 @@ fn main() -> Result<()> {
         }),
     )
     .map_err(|e| anyhow::anyhow!("UI-Fehler: {e}"))?;
+
+    Ok(())
+}
+
 
     Ok(())
 }
