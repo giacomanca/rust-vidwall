@@ -17,10 +17,9 @@ use windows::Win32::Graphics::Gdi::{
 };
 #[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, FindWindowA, FindWindowExW, GetForegroundWindow, GetWindowRect,
-    IsIconic, IsWindowVisible, SendMessageTimeoutW, SetParent, SetWindowPos,
-    HWND_TOP, SMTO_NORMAL, SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOW_EX_STYLE,
-    WINDOW_STYLE, WS_CHILD, WS_VISIBLE,
+    CreateWindowExW, FindWindowA, FindWindowExW, GetForegroundWindow, GetWindowRect, IsIconic,
+    IsWindowVisible, SendMessageTimeoutW, SetParent, SetWindowPos, HWND_TOP, SMTO_NORMAL,
+    SWP_NOACTIVATE, SWP_SHOWWINDOW, WINDOW_EX_STYLE, WINDOW_STYLE, WS_CHILD, WS_VISIBLE,
 };
 
 #[derive(Debug, Deserialize)]
@@ -51,7 +50,6 @@ struct ActiveWallpaper {
     hwnd: HWND,
     video_path: String,
     paused: bool,
-    // Falls du mpv als Child-Prozess startest, kannst du ihn hier verwalten:
     _player_child: Option<Child>,
 }
 
@@ -108,9 +106,10 @@ fn get_monitors() -> Vec<MonitorInfo> {
 #[cfg(windows)]
 fn get_worker_w() -> Result<HWND> {
     unsafe {
-        let progman = FindWindowA(PCSTR(b"Progman\0".as_ptr()), PCSTR::null());
+        let progman = FindWindowA(PCSTR(b"Progman\0".as_ptr()), PCSTR::null())
+            .context("Progman-Fenster nicht gefunden")?;
         if progman.0.is_null() {
-            anyhow::bail!("Progman-Fenster nicht gefunden");
+            anyhow::bail!("Progman-Fenster ist null");
         }
 
         let mut result: usize = 0;
@@ -128,20 +127,16 @@ fn get_worker_w() -> Result<HWND> {
         let mut current = HWND::default();
 
         loop {
-            current = FindWindowExW(
-                HWND::default(),
-                current,
-                w!("WorkerW"),
-                None,
-            )
-            .unwrap_or_default();
+            current = FindWindowExW(HWND::default(), current, w!("WorkerW"), None)
+                .unwrap_or_default();
 
             if current.0.is_null() {
                 break;
             }
 
-            let shell_view = FindWindowExW(current, HWND::default(), w!("SHELLDLL_DefView"), None)
-                .unwrap_or_default();
+            let shell_view =
+                FindWindowExW(current, HWND::default(), w!("SHELLDLL_DefView"), None)
+                    .unwrap_or_default();
 
             if !shell_view.0.is_null() {
                 worker_w = FindWindowExW(HWND::default(), current, w!("WorkerW"), None)
@@ -208,7 +203,6 @@ fn is_monitor_covered_by_active_window(monitor_rect: RECT) -> bool {
             return false;
         }
 
-        // Prüfen, ob sich das Fenster mit diesem Monitor überschneidet
         let overlap_left = win_rect.left.max(monitor_rect.left);
         let overlap_top = win_rect.top.max(monitor_rect.top);
         let overlap_right = win_rect.right.min(monitor_rect.right);
@@ -226,13 +220,11 @@ fn is_monitor_covered_by_active_window(monitor_rect: RECT) -> bool {
         let overlap_area = overlap_w * overlap_h;
         let mon_area = mon_w * mon_h;
 
-        // Ab >= 95% Monitorabdeckung als Fullscreen / maximiertes Fenster werten
         (overlap_area as f64) / (mon_area as f64) >= 0.95
     }
 }
 
 fn spawn_video_player(hwnd: HWND, video_path: &str) -> Option<Child> {
-    // Beispiel mit mpv (--wid bindet mpv direkt in das Fenster ein, --loop endlos, --no-audio)
     Command::new("mpv")
         .args([
             "--loop",
@@ -251,8 +243,6 @@ fn set_paused(wp: &mut ActiveWallpaper, pause: bool) {
     }
     wp.paused = pause;
 
-    // Hier kannst du je nach Player-Anbindung pause/resume triggern
-    // (z. B. über mpv IPC-Socket oder deinen eingebetteten Renderer)
     if pause {
         println!("[PAUSE] {}", wp.video_path);
     } else {
