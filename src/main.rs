@@ -189,7 +189,7 @@ fn get_worker_w() -> Result<HWND> {
             Some(&mut result),
         );
 
-        let mut worker_w = HWND::default();
+        let mut first_worker_w = HWND::default();
         let mut current = HWND::default();
 
         loop {
@@ -200,22 +200,29 @@ fn get_worker_w() -> Result<HWND> {
                 break;
             }
 
+            if first_worker_w.0.is_null() {
+                first_worker_w = current;
+            }
+
             let shell_view =
                 FindWindowExW(current, HWND::default(), w!("SHELLDLL_DefView"), None)
                     .unwrap_or_default();
 
             if !shell_view.0.is_null() {
-                worker_w = FindWindowExW(HWND::default(), current, w!("WorkerW"), None)
+                let next_worker = FindWindowExW(HWND::default(), current, w!("WorkerW"), None)
                     .unwrap_or_default();
-                break;
+                if !next_worker.0.is_null() {
+                    return Ok(next_worker);
+                }
+                return Ok(current);
             }
         }
 
-        if worker_w.0.is_null() {
-            anyhow::bail!("WorkerW-Fenster nicht gefunden");
+        if !first_worker_w.0.is_null() {
+            return Ok(first_worker_w);
         }
 
-        Ok(worker_w)
+        Ok(progman)
     }
 }
 
@@ -390,7 +397,7 @@ impl VidWallApp {
     #[cfg(windows)]
     fn apply_config_to_monitors(&mut self) {
         let Some(worker_w) = self.worker_w else {
-            self.status_msg = "Konnte WorkerW-Desktop-Layer nicht finden.".to_string();
+            self.status_msg = "Konnte Desktop-Layer nicht finden.".to_string();
             return;
         };
 
@@ -597,4 +604,6 @@ fn main() -> Result<()> {
     .map_err(|e| anyhow::anyhow!("UI-Fehler: {e}"))?;
 
     Ok(())
+}
+
 }
