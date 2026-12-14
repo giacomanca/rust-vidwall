@@ -303,7 +303,6 @@ fn spawn_video_player(hwnd: HWND, video_path: &str, loop_video: bool) -> Option<
     cmd.args([
         "--no-audio",
         "--really-quiet",
-        "--hwdec=auto",
         "--panscan=1.0",
         &format!("--wid={}", hwnd.0 as isize),
     ]);
@@ -381,7 +380,7 @@ impl VidWallApp {
             config,
             monitors,
             selected_monitor,
-            status_msg: "Bereit – ziehe dein Video hier rein.".to_string(),
+            status_msg: "Bereit – Video auf Monitor ziehen.".to_string(),
             #[cfg(windows)]
             worker_w,
             #[cfg(windows)]
@@ -432,13 +431,14 @@ impl VidWallApp {
         for mon in &self.monitors {
             if let Some(wp) = self.active_map.get_mut(&mon.index) {
                 let covered = is_monitor_covered_by_active_window(mon.rect);
-                if wp.paused != covered {
-                    wp.paused = covered;
-                    if covered {
-                        if let Some(mut child) = wp.player_child.take() {
-                            let _ = child.kill();
-                        }
-                    } else if wp.player_child.is_none() {
+                if covered && !wp.paused {
+                    wp.paused = true;
+                    if let Some(mut child) = wp.player_child.take() {
+                        let _ = child.kill();
+                    }
+                } else if !covered && wp.paused {
+                    wp.paused = false;
+                    if wp.player_child.is_none() {
                         wp.player_child =
                             spawn_video_player(wp.hwnd, &wp.video_path, self.config.loop_video);
                     }
@@ -556,6 +556,55 @@ impl eframe::App for VidWallApp {
                 egui::FontId::proportional(16.0),
                 egui::Color32::from_rgb(235, 240, 250),
             );
+
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new(&self.status_msg).size(12.5));
+
+            ui.add_space(6.0);
+            ui.separator();
+
+            for m in &self.config.monitors {
+                ui.label(
+                    egui::RichText::new(format!("Monitor {}: {}", m.index, m.video))
+                        .size(12.0)
+                        .color(egui::Color32::from_gray(180)),
+                );
+            }
+        });
+
+        ctx.request_repaint_after(Duration::from_millis(self.config.check_interval_ms));
+    }
+}
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let headless = args.iter().any(|a| a == "--headless" || a == "--autostart");
+
+    #[cfg(windows)]
+    if headless {
+        let config = load_config();
+        return run_headless(config);
+    }
+
+    let native_options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([500.0, 310.0])
+            .with_min_inner_size([420.0, 260.0]),
+        ..Default::default()
+    };
+
+    eframe::run_native(
+        "VidWall",
+        native_options,
+        Box::new(|_cc| {
+            let app = VidWallApp::new();
+            Ok(Box::new(app))
+        }),
+    )
+    .map_err(|e| anyhow::anyhow!("UI-Fehler: {e}"))?;
+
+    Ok(())
+}
 
             ui.add_space(10.0);
             ui.label(egui::RichText::new(&self.status_msg).size(12.5));
