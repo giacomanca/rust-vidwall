@@ -604,6 +604,6 @@ fn main() -> Result<()> {
     .map_err(|e| anyhow::anyhow!("UI-Fehler: {e}"))?;
 
     Ok(())
-}
+
 
 }
